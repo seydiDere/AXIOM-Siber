@@ -24,11 +24,13 @@ class MainActivity : AppCompatActivity() {
         scrollView = findViewById(R.id.scrollView)
         val btnSend: Button = findViewById(R.id.btnSend)
 
+        val workDir = filesDir
         tvOutput.append("AXIOM Siber v0.1\n")
         tvOutput.append("Kabuk: /system/bin/sh\n")
+        tvOutput.append("Dizin: ${workDir.absolutePath}\n")
         tvOutput.append("────────────────────────\n\n")
 
-        session = TerminalSession { line ->
+        session = TerminalSession(workDir) { line ->
             runOnUiThread {
                 tvOutput.append(line + "\n")
                 scrollView.post { scrollView.fullScroll(ScrollView.FOCUS_DOWN) }
