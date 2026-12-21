@@ -15,7 +15,9 @@ class TerminalSession(
         .apply {
             environment()["HOME"] = workingDir.absolutePath
             environment()["TERM"] = "xterm-256color"
-            environment()["PATH"] = "/system/bin:/system/xbin:/sbin:/su/bin"
+            environment()["PATH"] = "/system/bin:/system/xbin:/sbin:/data/local/tmp:/su/bin"
+            environment()["PS1"] = "\\u@axiom:\\w\\$ "
+            environment()["LANG"] = "en_US.UTF-8"
         }
         .start()
 
@@ -40,6 +42,14 @@ class TerminalSession(
             writer.flush()
         } catch (e: Exception) {
             onLine("[hata: ${e.message}]")
+        }
+    }
+
+    fun sendRaw(data: String) {
+        try {
+            writer.write(data)
+            writer.flush()
+        } catch (_: Exception) {
         }
     }
 

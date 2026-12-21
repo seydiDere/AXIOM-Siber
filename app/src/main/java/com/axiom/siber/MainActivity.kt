@@ -1,6 +1,8 @@
 package com.axiom.siber
 
+import android.content.SharedPreferences
 import android.os.Bundle
+import android.view.KeyEvent
 import android.view.inputmethod.EditorInfo
 import android.widget.Button
 import android.widget.EditText
@@ -14,6 +16,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var etInput: EditText
     private lateinit var scrollView: ScrollView
     private lateinit var session: TerminalSession
+    private lateinit var prefs: SharedPreferences
+
+    private val history = mutableListOf<String>()
+    private var historyIndex = -1
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -23,16 +29,25 @@ class MainActivity : AppCompatActivity() {
         etInput = findViewById(R.id.etInput)
         scrollView = findViewById(R.id.scrollView)
         val btnSend: Button = findViewById(R.id.btnSend)
+        val btnCtrlC: Button = findViewById(R.id.btnCtrlC)
+        val btnCtrlL: Button = findViewById(R.id.btnCtrlL)
+        val btnCtrlD: Button = findViewById(R.id.btnCtrlD)
+
+        prefs = getSharedPreferences("axiom", MODE_PRIVATE)
+        val savedHistory = prefs.getString("history", "") ?: ""
+        if (savedHistory.isNotEmpty()) {
+            history.addAll(savedHistory.split("\n").filter { it.isNotBlank() })
+        }
 
         val workDir = filesDir
-        tvOutput.append("AXIOM Siber v0.1\n")
-        tvOutput.append("Kabuk: /system/bin/sh\n")
-        tvOutput.append("Dizin: ${workDir.absolutePath}\n")
+        tvOutput.append(AnsiParser.parse("\u001B[36mAXIOM Siber v0.2\u001B[0m\n"))
+        tvOutput.append(AnsiParser.parse("\u001B[32mKabuk:\u001B[0m /system/bin/sh\n"))
+        tvOutput.append(AnsiParser.parse("\u001B[32mDizin:\u001B[0m ${workDir.absolutePath}\n"))
         tvOutput.append("────────────────────────\n\n")
 
         session = TerminalSession(workDir) { line ->
             runOnUiThread {
-                tvOutput.append(line + "\n")
+                tvOutput.append(AnsiParser.parse(line + "\n"))
                 scrollView.post { scrollView.fullScroll(ScrollView.FOCUS_DOWN) }
             }
         }
@@ -45,14 +60,63 @@ class MainActivity : AppCompatActivity() {
                 true
             } else false
         }
+
+        etInput.setOnKeyListener { _, keyCode, event ->
+            if (event.action == KeyEvent.ACTION_DOWN) {
+                when (keyCode) {
+                    KeyEvent.KEYCODE_DPAD_UP -> {
+                        navigateHistory(-1)
+                        true
+                    }
+                    KeyEvent.KEYCODE_DPAD_DOWN -> {
+                        navigateHistory(1)
+                        true
+                    }
+                    else -> false
+                }
+            } else false
+        }
+
+        btnCtrlC.setOnClickListener {
+            session.sendRaw("\u0003")
+            tvOutput.append("^C\n")
+            scrollView.post { scrollView.fullScroll(ScrollView.FOCUS_DOWN) }
+        }
+
+        btnCtrlL.setOnClickListener {
+            session.sendRaw("\u000C")
+            tvOutput.text = ""
+            tvOutput.append(AnsiParser.parse("\u001B[36mAXIOM Siber v0.2\u001B[0m\n"))
+            tvOutput.append("────────────────────────\n\n")
+        }
+
+        btnCtrlD.setOnClickListener {
+            session.sendRaw("\u0004")
+        }
+    }
+
+    private fun navigateHistory(direction: Int) {
+        if (history.isEmpty()) return
+        if (historyIndex == -1) historyIndex = history.size
+        historyIndex = (historyIndex + direction).coerceIn(0, history.size)
+        etInput.setText(if (historyIndex < history.size) history[historyIndex] else "")
+        etInput.setSelection(etInput.text.length)
     }
 
     private fun sendCommand() {
-        val cmd = etInput.text.toString()
+        val cmd = etInput.text.toString().trim()
         if (cmd.isBlank()) return
-        tvOutput.append("$ $cmd\n")
+
+        tvOutput.append(AnsiParser.parse("\u001B[36m$ $cmd\u001B[0m\n"))
         session.send(cmd)
         etInput.setText("")
+
+        if (history.lastOrNull() != cmd) {
+            history.add(cmd)
+            prefs.edit().putString("history", history.joinToString("\n")).apply()
+        }
+        historyIndex = history.size
+
         scrollView.post { scrollView.fullScroll(ScrollView.FOCUS_DOWN) }
     }
 
