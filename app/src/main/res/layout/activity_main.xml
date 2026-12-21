@@ -46,7 +46,6 @@
             android:background="@null"
             android:fontFamily="monospace"
             android:hint="komut..."
-            android:hintTextColor="#3A4450"
             android:imeOptions="actionSend"
             android:inputType="textNoSuggestions"
             android:textColor="#E6F1FF"
