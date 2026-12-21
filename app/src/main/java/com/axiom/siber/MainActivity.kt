@@ -39,10 +39,20 @@ class MainActivity : AppCompatActivity() {
             history.addAll(savedHistory.split("\n").filter { it.isNotBlank() })
         }
 
+        Bootstrap.setupPrefix(this)
+        val prefix = Bootstrap.prefixDir(this)
         val workDir = filesDir
-        tvOutput.append(AnsiParser.parse("\u001B[36mAXIOM Siber v0.2\u001B[0m\n"))
+
+        tvOutput.append(AnsiParser.parse("\u001B[36mAXIOM Siber v0.3\u001B[0m\n"))
         tvOutput.append(AnsiParser.parse("\u001B[32mKabuk:\u001B[0m /system/bin/sh\n"))
         tvOutput.append(AnsiParser.parse("\u001B[32mDizin:\u001B[0m ${workDir.absolutePath}\n"))
+        tvOutput.append(AnsiParser.parse("\u001B[32mPREFIX:\u001B[0m ${prefix.absolutePath}\n"))
+
+        if (Bootstrap.hasStoragePermission(this)) {
+            tvOutput.append(AnsiParser.parse("\u001B[32mDepolama:\u001B[0m /storage/emulated/0 erişilebilir\n"))
+        } else {
+            tvOutput.append(AnsiParser.parse("\u001B[33mDepolama:\u001B[0m izin yok — 'izin' yazarak isteyebilirsin\n"))
+        }
         tvOutput.append("────────────────────────\n\n")
 
         session = TerminalSession(workDir) { line ->
@@ -64,14 +74,8 @@ class MainActivity : AppCompatActivity() {
         etInput.setOnKeyListener { _, keyCode, event ->
             if (event.action == KeyEvent.ACTION_DOWN) {
                 when (keyCode) {
-                    KeyEvent.KEYCODE_DPAD_UP -> {
-                        navigateHistory(-1)
-                        true
-                    }
-                    KeyEvent.KEYCODE_DPAD_DOWN -> {
-                        navigateHistory(1)
-                        true
-                    }
+                    KeyEvent.KEYCODE_DPAD_UP -> { navigateHistory(-1); true }
+                    KeyEvent.KEYCODE_DPAD_DOWN -> { navigateHistory(1); true }
                     else -> false
                 }
             } else false
@@ -86,13 +90,11 @@ class MainActivity : AppCompatActivity() {
         btnCtrlL.setOnClickListener {
             session.sendRaw("\u000C")
             tvOutput.text = ""
-            tvOutput.append(AnsiParser.parse("\u001B[36mAXIOM Siber v0.2\u001B[0m\n"))
+            tvOutput.append(AnsiParser.parse("\u001B[36mAXIOM Siber v0.3\u001B[0m\n"))
             tvOutput.append("────────────────────────\n\n")
         }
 
-        btnCtrlD.setOnClickListener {
-            session.sendRaw("\u0004")
-        }
+        btnCtrlD.setOnClickListener { session.sendRaw("\u0004") }
     }
 
     private fun navigateHistory(direction: Int) {
@@ -107,6 +109,14 @@ class MainActivity : AppCompatActivity() {
         val cmd = etInput.text.toString().trim()
         if (cmd.isBlank()) return
 
+        if (cmd == "izin") {
+            tvOutput.append(AnsiParser.parse("\u001B[33mDepolama izni isteniyor...\u001B[0m\n"))
+            Bootstrap.requestStoragePermission(this)
+            etInput.setText("")
+            scrollView.post { scrollView.fullScroll(ScrollView.FOCUS_DOWN) }
+            return
+        }
+
         tvOutput.append(AnsiParser.parse("\u001B[36m$ $cmd\u001B[0m\n"))
         session.send(cmd)
         etInput.setText("")
@@ -116,7 +126,6 @@ class MainActivity : AppCompatActivity() {
             prefs.edit().putString("history", history.joinToString("\n")).apply()
         }
         historyIndex = history.size
-
         scrollView.post { scrollView.fullScroll(ScrollView.FOCUS_DOWN) }
     }
 
