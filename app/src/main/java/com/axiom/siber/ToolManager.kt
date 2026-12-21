@@ -17,7 +17,7 @@ object ToolManager {
         Tool(
             id = "busybox",
             name = "BusyBox (temel UNIX komutlari)",
-            url = "https://busybox.net/downloads/binaries/1.35.0-x86_64-linux-musl/busybox",
+            url = "https://busybox.net/downloads/binaries/1.35.0-arm64-linux-musl/busybox",
             archive = false,
             executable = "busybox"
         ),
@@ -56,11 +56,11 @@ object ToolManager {
         val fileName = if (tool.archive) "${tool.id}.tar.gz" else tool.id
         val dest = File(tmp, fileName)
 
-        val ok = Downloader.download(tool.url, dest) { p ->
-            if (p >= 0) onStatus("Indiriliyor: %${p}") else onStatus("Indirme hatasi")
+        val err = Downloader.download(tool.url, dest) { p ->
+            if (p >= 0) onStatus("Indiriliyor: %$p") else onStatus("Baglanti kesildi")
         }
-        if (!ok || !dest.exists() || dest.length() == 0L) {
-            onStatus("Indirme basarisiz: ${tool.name}")
+        if (err != null || !dest.exists() || dest.length() == 0L) {
+            onStatus("Indirme basarisiz: ${err ?: "bos dosya"}")
             return false
         }
 

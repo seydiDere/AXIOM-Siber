@@ -1,6 +1,5 @@
 package com.axiom.siber
 
-import android.content.Context
 import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
@@ -8,20 +7,42 @@ import java.net.URL
 
 object Downloader {
 
-    fun download(url: String, dest: File, onProgress: (Int) -> Unit = {}): Boolean {
+    fun download(url: String, dest: File, onProgress: (Int) -> Unit = {}): String? {
         return try {
             dest.parentFile?.mkdirs()
-            val conn = (URL(url).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 30000
-                readTimeout = 60000
-                instanceFollowRedirects = true
-                setRequestProperty("User-Agent", "AXIOM-Siber/1.0")
+            var currentUrl = url
+            var redirects = 0
+            var conn: HttpURLConnection
+
+            while (true) {
+                conn = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 30000
+                    readTimeout = 60000
+                    instanceFollowRedirects = false
+                    setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android) AXIOM-Siber/1.0")
+                    setRequestProperty("Accept", "*/*")
+                }
+                conn.connect()
+                val code = conn.responseCode
+                if (code in 300..399) {
+                    val loc = conn.getHeaderField("Location")
+                    conn.disconnect()
+                    if (loc.isNullOrEmpty() || redirects > 10) return "Redirect hatasi ($code)"
+                    currentUrl = if (loc.startsWith("http")) loc else URL(URL(currentUrl), loc).toString()
+                    redirects++
+                    continue
+                }
+                break
             }
-            conn.connect()
-            if (conn.responseCode !in 200..299) {
+
+            val code = conn.responseCode
+            if (code !in 200..299) {
                 onProgress(-1)
-                return false
+                val err = conn.errorStream?.bufferedReader()?.use { it.readText() }?.take(200) ?: ""
+                conn.disconnect()
+                return "HTTP $code $err"
             }
+
             val total = conn.contentLengthLong
             var read = 0L
             conn.inputStream.use { input ->
@@ -35,11 +56,12 @@ object Downloader {
                     }
                 }
             }
+            conn.disconnect()
             onProgress(100)
-            true
+            null
         } catch (e: Exception) {
             onProgress(-1)
-            false
+            "${e.javaClass.simpleName}: ${e.message}"
         }
     }
 
