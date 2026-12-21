@@ -32,9 +32,10 @@
 
         <Button
             android:id="@+id/btnCtrlC"
-            android:layout_width="wrap_content"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:minWidth="48dp"
+            android:layout_weight="1"
+            android:minWidth="0dp"
             android:text="^C"
             android:textSize="12sp"
             android:textColor="#FF5555"
@@ -42,9 +43,10 @@
 
         <Button
             android:id="@+id/btnCtrlL"
-            android:layout_width="wrap_content"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:minWidth="48dp"
+            android:layout_weight="1"
+            android:minWidth="0dp"
             android:text="^L"
             android:textSize="12sp"
             android:textColor="#F1FA8C"
@@ -52,12 +54,24 @@
 
         <Button
             android:id="@+id/btnCtrlD"
-            android:layout_width="wrap_content"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:minWidth="48dp"
+            android:layout_weight="1"
+            android:minWidth="0dp"
             android:text="^D"
             android:textSize="12sp"
             android:textColor="#FF79C6"
+            android:backgroundTint="#1E2630" />
+
+        <Button
+            android:id="@+id/btnTools"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="2"
+            android:minWidth="0dp"
+            android:text="Araclar"
+            android:textSize="12sp"
+            android:textColor="#5CE1E6"
             android:backgroundTint="#1E2630" />
     </LinearLayout>
 
@@ -96,7 +110,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:minWidth="64dp"
-            android:text="Gönder"
+            android:text="Gonder"
             android:textColor="#0A0E14"
             android:backgroundTint="#5CE1E6" />
     </LinearLayout>

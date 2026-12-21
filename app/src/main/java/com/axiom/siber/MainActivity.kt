@@ -1,5 +1,6 @@
 package com.axiom.siber
 
+import android.app.AlertDialog
 import android.content.SharedPreferences
 import android.os.Bundle
 import android.view.KeyEvent
@@ -9,6 +10,8 @@ import android.widget.EditText
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
+import java.io.File
+import java.util.concurrent.Executors
 
 class MainActivity : AppCompatActivity() {
 
@@ -20,6 +23,7 @@ class MainActivity : AppCompatActivity() {
 
     private val history = mutableListOf<String>()
     private var historyIndex = -1
+    private val executor = Executors.newSingleThreadExecutor()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -32,6 +36,7 @@ class MainActivity : AppCompatActivity() {
         val btnCtrlC: Button = findViewById(R.id.btnCtrlC)
         val btnCtrlL: Button = findViewById(R.id.btnCtrlL)
         val btnCtrlD: Button = findViewById(R.id.btnCtrlD)
+        val btnTools: Button = findViewById(R.id.btnTools)
 
         prefs = getSharedPreferences("axiom", MODE_PRIVATE)
         val savedHistory = prefs.getString("history", "") ?: ""
@@ -43,16 +48,11 @@ class MainActivity : AppCompatActivity() {
         val prefix = Bootstrap.prefixDir(this)
         val workDir = filesDir
 
-        tvOutput.append(AnsiParser.parse("\u001B[36mAXIOM Siber v0.3\u001B[0m\n"))
+        tvOutput.append(AnsiParser.parse("\u001B[36mAXIOM Siber v0.4\u001B[0m\n"))
         tvOutput.append(AnsiParser.parse("\u001B[32mKabuk:\u001B[0m /system/bin/sh\n"))
         tvOutput.append(AnsiParser.parse("\u001B[32mDizin:\u001B[0m ${workDir.absolutePath}\n"))
         tvOutput.append(AnsiParser.parse("\u001B[32mPREFIX:\u001B[0m ${prefix.absolutePath}\n"))
-
-        if (Bootstrap.hasStoragePermission(this)) {
-            tvOutput.append(AnsiParser.parse("\u001B[32mDepolama:\u001B[0m /storage/emulated/0 erişilebilir\n"))
-        } else {
-            tvOutput.append(AnsiParser.parse("\u001B[33mDepolama:\u001B[0m izin yok — 'izin' yazarak isteyebilirsin\n"))
-        }
+        tvOutput.append(AnsiParser.parse("\u001B[33mAraclar:\u001B[0m 'Araclar' butonundan yukleyebilirsin\n"))
         tvOutput.append("────────────────────────\n\n")
 
         session = TerminalSession(workDir) { line ->
@@ -90,11 +90,41 @@ class MainActivity : AppCompatActivity() {
         btnCtrlL.setOnClickListener {
             session.sendRaw("\u000C")
             tvOutput.text = ""
-            tvOutput.append(AnsiParser.parse("\u001B[36mAXIOM Siber v0.3\u001B[0m\n"))
+            tvOutput.append(AnsiParser.parse("\u001B[36mAXIOM Siber v0.4\u001B[0m\n"))
             tvOutput.append("────────────────────────\n\n")
         }
 
         btnCtrlD.setOnClickListener { session.sendRaw("\u0004") }
+        btnTools.setOnClickListener { showToolsDialog() }
+    }
+
+    private fun showToolsDialog() {
+        val items = ToolManager.tools.map { tool ->
+            val status = if (ToolManager.isInstalled(this, tool)) " [KURULU]" else ""
+            "${tool.name}$status"
+        }.toTypedArray()
+
+        AlertDialog.Builder(this)
+            .setTitle("Araclar")
+            .setItems(items) { _, which ->
+                val tool = ToolManager.tools[which]
+                if (ToolManager.isInstalled(this, tool)) {
+                    tvOutput.append(AnsiParser.parse("\u001B[32m${tool.name} zaten kurulu.\u001B[0m\n"))
+                    scrollView.post { scrollView.fullScroll(ScrollView.FOCUS_DOWN) }
+                    return@setItems
+                }
+                tvOutput.append(AnsiParser.parse("\u001B[33m${tool.name} kuruluyor...\u001B[0m\n"))
+                executor.execute {
+                    ToolManager.install(this, tool) { status ->
+                        runOnUiThread {
+                            tvOutput.append(AnsiParser.parse("  $status\n"))
+                            scrollView.post { scrollView.fullScroll(ScrollView.FOCUS_DOWN) }
+                        }
+                    }
+                }
+            }
+            .setNegativeButton("Kapat", null)
+            .show()
     }
 
     private fun navigateHistory(direction: Int) {
@@ -132,5 +162,6 @@ class MainActivity : AppCompatActivity() {
     override fun onDestroy() {
         super.onDestroy()
         session.close()
+        executor.shutdownNow()
     }
 }
